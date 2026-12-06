@@ -1,9 +1,7 @@
-# MiSub 远端模板（Clash/Mihomo）
-# 结构来自 loyal_mini.ini：4 组以内、Loyalsoldier 数据层、白名单兜底走代理
-# 改动：google 改走代理、去掉 ACL4SSR Microsoft、ruleset 全走 rule-providers、
-#       DNS 与 WebRTC 防护写进模板，不再靠客户端覆写脚本
-# 用法：把本文件放到可公开访问的地址（自己的 GitHub 仓库即可），
-#       在 MiSub 的 transformConfig 里填该地址。<%proxies%> 由 MiSub 替换为节点块。
+# MiSub 远端模板（Clash/Mihomo，需较新内核）
+# 结构：2 个策略组 + Loyalsoldier 数据层 + 白名单直连、其余兜底走代理
+# 用法：放到可公开访问的地址，在 MiSub 的 transformConfig 里填该地址。
+#       <%proxies%> 由 MiSub 替换为节点块。
 
 mixed-port: 7890
 allow-lan: false
@@ -12,13 +10,6 @@ log-level: info
 ipv6: false
 unified-delay: true
 tcp-concurrent: true
-
-# dns 段用到 geosite:private/cn，需要 geosite 数据
-geodata-mode: true
-geo-auto-update: true
-geo-update-interval: 24
-geox-url:
-  geosite: "https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/geosite.dat"
 
 profile:
   store-selected: true
@@ -30,9 +21,17 @@ dns:
   ipv6: false
   enhanced-mode: fake-ip
   fake-ip-range: 198.18.0.1/16
+  fake-ip-filter-mode: rule
   fake-ip-filter:
-    - geosite:private
-    - geosite:cn
+    # Windows 联网检测、时间同步必须拿真实 IP
+    - DOMAIN-SUFFIX,msftconnecttest.com,real-ip
+    - DOMAIN-SUFFIX,msftncsi.com,real-ip
+    - DOMAIN-SUFFIX,time.windows.com,real-ip
+    - RULE-SET,my-direct,real-ip
+    - RULE-SET,private,real-ip
+    - RULE-SET,apple,real-ip
+    - RULE-SET,direct,real-ip
+    - MATCH,fake-ip
   respect-rules: true
   default-nameserver:
     - 223.5.5.5
@@ -41,7 +40,7 @@ dns:
     - https://223.5.5.5/dns-query
     - https://doh.pub/dns-query
   nameserver-policy:
-    geosite:private,cn:
+    'rule-set:my-direct,private,apple,direct':
       - https://223.5.5.5/dns-query
       - https://doh.pub/dns-query
   nameserver:
@@ -50,6 +49,9 @@ dns:
 
 sniffer:
   enable: true
+  skip-domain:
+    - Mijia Cloud
+    - +.push.apple.com
   sniff:
     TLS:
       ports: [443, 8443]
@@ -68,111 +70,124 @@ proxy-groups:
       - ♻️ 自动选择
       - DIRECT
     include-all-proxies: true
+    exclude-filter: "(?i)剩余|到期|过期|官网|套餐|订阅|重置|traffic|expire"
   - name: ♻️ 自动选择
     type: url-test
-    url: http://www.gstatic.com/generate_204
+    url: https://www.gstatic.com/generate_204
     interval: 600
     tolerance: 50
     include-all-proxies: true
+    exclude-filter: "(?i)剩余|到期|过期|官网|套餐|订阅|重置|traffic|expire"
 
+# 下载走直连 + jsDelivr 镜像；不稳可把 testingcf 换成 fastly
+# my-direct 用 @main 有 CDN 缓存，改完想立刻生效可访问 purge.jsdelivr.net 同路径刷新
 rule-providers:
   my-direct:
     type: http
     behavior: classical
     format: text
-    url: "https://cdn.jsdelivr.net/gh/visibleLi/My_Loyal_Rules@main/my_direct.txt"
+    url: "https://testingcf.jsdelivr.net/gh/visibleLi/My_Loyal_Rules@main/my_direct.txt"
     path: ./ruleset/my-direct.txt
     interval: 86400
   private:
     type: http
     behavior: domain
-    format: text
-    url: "https://cdn.jsdelivr.net/gh/Loyalsoldier/clash-rules@release/private.txt"
-    path: ./ruleset/private.txt
+    format: yaml
+    url: "https://testingcf.jsdelivr.net/gh/Loyalsoldier/clash-rules@release/private.txt"
+    path: ./ruleset/private.yaml
     interval: 86400
   applications:
     type: http
     behavior: classical
-    format: text
-    url: "https://cdn.jsdelivr.net/gh/Loyalsoldier/clash-rules@release/applications.txt"
-    path: ./ruleset/applications.txt
+    format: yaml
+    url: "https://testingcf.jsdelivr.net/gh/Loyalsoldier/clash-rules@release/applications.txt"
+    path: ./ruleset/applications.yaml
     interval: 86400
   reject:
     type: http
     behavior: domain
-    format: text
-    url: "https://cdn.jsdelivr.net/gh/Loyalsoldier/clash-rules@release/reject.txt"
-    path: ./ruleset/reject.txt
+    format: yaml
+    url: "https://testingcf.jsdelivr.net/gh/Loyalsoldier/clash-rules@release/reject.txt"
+    path: ./ruleset/reject.yaml
     interval: 86400
   apple:
     type: http
     behavior: domain
-    format: text
-    url: "https://cdn.jsdelivr.net/gh/Loyalsoldier/clash-rules@release/apple.txt"
-    path: ./ruleset/apple.txt
+    format: yaml
+    url: "https://testingcf.jsdelivr.net/gh/Loyalsoldier/clash-rules@release/apple.txt"
+    path: ./ruleset/apple.yaml
     interval: 86400
   google:
     type: http
     behavior: domain
-    format: text
-    url: "https://cdn.jsdelivr.net/gh/Loyalsoldier/clash-rules@release/google.txt"
-    path: ./ruleset/google.txt
+    format: yaml
+    url: "https://testingcf.jsdelivr.net/gh/Loyalsoldier/clash-rules@release/google.txt"
+    path: ./ruleset/google.yaml
     interval: 86400
   proxy:
     type: http
     behavior: domain
-    format: text
-    url: "https://cdn.jsdelivr.net/gh/Loyalsoldier/clash-rules@release/proxy.txt"
-    path: ./ruleset/proxy.txt
+    format: yaml
+    url: "https://testingcf.jsdelivr.net/gh/Loyalsoldier/clash-rules@release/proxy.txt"
+    path: ./ruleset/proxy.yaml
     interval: 86400
   gfw:
     type: http
     behavior: domain
-    format: text
-    url: "https://cdn.jsdelivr.net/gh/Loyalsoldier/clash-rules@release/gfw.txt"
-    path: ./ruleset/gfw.txt
+    format: yaml
+    url: "https://testingcf.jsdelivr.net/gh/Loyalsoldier/clash-rules@release/gfw.txt"
+    path: ./ruleset/gfw.yaml
     interval: 86400
   telegramcidr:
     type: http
     behavior: ipcidr
-    format: text
-    url: "https://cdn.jsdelivr.net/gh/Loyalsoldier/clash-rules@release/telegramcidr.txt"
-    path: ./ruleset/telegramcidr.txt
+    format: yaml
+    url: "https://testingcf.jsdelivr.net/gh/Loyalsoldier/clash-rules@release/telegramcidr.txt"
+    path: ./ruleset/telegramcidr.yaml
     interval: 86400
   direct:
     type: http
     behavior: domain
-    format: text
-    url: "https://cdn.jsdelivr.net/gh/Loyalsoldier/clash-rules@release/direct.txt"
-    path: ./ruleset/direct.txt
+    format: yaml
+    url: "https://testingcf.jsdelivr.net/gh/Loyalsoldier/clash-rules@release/direct.txt"
+    path: ./ruleset/direct.yaml
     interval: 86400
   lancidr:
     type: http
     behavior: ipcidr
-    format: text
-    url: "https://cdn.jsdelivr.net/gh/Loyalsoldier/clash-rules@release/lancidr.txt"
-    path: ./ruleset/lancidr.txt
+    format: yaml
+    url: "https://testingcf.jsdelivr.net/gh/Loyalsoldier/clash-rules@release/lancidr.txt"
+    path: ./ruleset/lancidr.yaml
     interval: 86400
   cncidr:
     type: http
     behavior: ipcidr
-    format: text
-    url: "https://cdn.jsdelivr.net/gh/Loyalsoldier/clash-rules@release/cncidr.txt"
-    path: ./ruleset/cncidr.txt
+    format: yaml
+    url: "https://testingcf.jsdelivr.net/gh/Loyalsoldier/clash-rules@release/cncidr.txt"
+    path: ./ruleset/cncidr.yaml
     interval: 86400
 
 rules:
-  # WebRTC 防护：STUN 探测端口静默丢弃（需客户端开 TUN，UDP 才进内核）
-  - AND,((NETWORK,UDP),(DST-PORT,3478)),REJECT-DROP
-  - AND,((NETWORK,UDP),(DST-PORT,5349)),REJECT-DROP
-  - AND,((NETWORK,UDP),(DST-PORT,19302-19309)),REJECT-DROP
-  - DOMAIN-KEYWORD,stun,REJECT-DROP
+  # WebRTC 防护：拦截常见 STUN UDP 探测
+  # 注意：可能影响 Meet/Teams/Zoom/Discord 等实时通话
+  # 部分应用可回退到其他传输方式，部分应用可能连接失败
+  # 需要客户端启用 TUN，确保相关 UDP 流量进入内核
+  - AND,((NETWORK,UDP),(DST-PORT,3478/5349/19302-19309)),REJECT-DROP
+  - DOMAIN-REGEX,(^|\.)stun[0-9]*\.,REJECT-DROP
+  # 可选：NTP 直连（仅 TUN 下有意义）
+  # - AND,((NETWORK,UDP),(DST-PORT,123)),DIRECT
+  # Windows 联网检测直连
+  - DOMAIN-SUFFIX,msftconnecttest.com,DIRECT
+  - DOMAIN-SUFFIX,msftncsi.com,DIRECT
+  - DOMAIN-SUFFIX,time.windows.com,DIRECT
   # 个人直连补丁优先
   - RULE-SET,my-direct,DIRECT
   - RULE-SET,private,DIRECT
   - RULE-SET,applications,DIRECT
   - RULE-SET,reject,REJECT
   - RULE-SET,apple,DIRECT
+  # 可选：丢弃 QUIC 让浏览器回退 TCP（节点 UDP 质量差时再开，国内 QUIC 也会被回退，无害）
+  # - AND,((NETWORK,UDP),(DST-PORT,443)),REJECT
   - RULE-SET,google,🚀 节点选择
   - RULE-SET,proxy,🚀 节点选择
   - RULE-SET,gfw,🚀 节点选择
