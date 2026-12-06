@@ -60,8 +60,7 @@ sniffer:
     QUIC:
       ports: [443, 8443]
 
-proxies:
-<%proxies%>
+proxies: <%proxies%>
 
 proxy-groups:
   - name: 🚀 节点选择
