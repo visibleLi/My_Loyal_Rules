@@ -4,3 +4,4 @@ DOMAIN-SUFFIX,api.2020111.xyz
 DOMAIN-SUFFIX,muyuan.do
 DOMAIN-SUFFIX,translate.gzcrtw.com
 DOMAIN-SUFFIX,ai.hybgzs.com
+DOMAIN-SUFFIX,lbqswdjp.dpdns.org
